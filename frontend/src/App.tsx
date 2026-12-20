@@ -456,7 +456,7 @@ function App() {
             <ShieldCheck size={19} />
             <div><strong>Jouw foto's blijven privé</strong><span>Alles wordt lokaal verwerkt.</span></div>
           </div>
-          <div className="version">PBG Studio <span>v0.4a</span></div>
+          <div className="version">PBG Studio <span>v0.4b</span></div>
         </div>
       </aside>
 

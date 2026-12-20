@@ -48,7 +48,7 @@ backend\.venv\Scripts\python.exe -m pip install -r backend\requirements-lock-win
 .\backend\build_windows.ps1
 ```
 
-De executable staat in de hoofdmap van het project als `PBG.exe`; de build plaatst de benodigde runtimebestanden in `PBG_runtime` ernaast. Laat deze map staan om PBG te kunnen starten. Start `PBG.exe` om de app lokaal in je browser te openen op <http://localhost:8765>. De server luistert alleen op de lokale computer; een eigen domeinnaam of extern IP-adres is niet nodig. Sluit het consolevenster om PBG af te sluiten. De Windows-buildworkflow voert de backendtests uit en bewaart de executable en runtimebestanden als buildartifact.
+De executable staat in de hoofdmap van het project als `PBG.exe`; de build plaatst de benodigde runtimebestanden in `PBG_runtime` ernaast. Laat deze map staan om PBG te kunnen starten. Start `PBG.exe` om de app lokaal in je browser te openen op <http://127.0.0.1:8765>. De server luistert alleen op de lokale computer; een eigen domeinnaam of extern IP-adres is niet nodig. Sluit het consolevenster om PBG af te sluiten. De Windows-buildworkflow voert de backendtests uit en bewaart de executable en runtimebestanden als buildartifact.
 
 ## Werkruimtes
 

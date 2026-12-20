@@ -9,6 +9,7 @@ from app.main import app
 
 HOST = "127.0.0.1"
 PORT = 8765
+APP_URL = f"http://{HOST}:{PORT}"
 STARTUP_TIMEOUT_SECONDS = 20
 
 
@@ -32,14 +33,13 @@ def main() -> None:
 
     if not server.started:
         raise RuntimeError(
-            f"PBG kon niet starten op http://localhost:{PORT}. "
+            f"PBG kon niet starten op {APP_URL}. "
             "Controleer of deze poort al door een andere toepassing wordt gebruikt."
         )
 
-    url = f"http://localhost:{PORT}"
-    print(f"PBG is gestart: {url}")
+    print(f"PBG is gestart: {APP_URL}")
     if os.environ.get("PBG_NO_BROWSER") != "1":
-        webbrowser.open(url)
+        webbrowser.open(APP_URL)
 
     try:
         server_thread.join()
