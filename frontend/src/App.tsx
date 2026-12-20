@@ -5,7 +5,6 @@ import {
   Brush,
   Check,
   Eraser,
-  Eye,
   FileImage,
   ImagePlus,
   LoaderCircle,
@@ -26,7 +25,6 @@ import type { ImageItem } from "./types";
 
 type Workspace = "remove" | "smart" | "grayscale" | "convert" | "upscale" | "vectorize";
 
-const API_URL = "http://127.0.0.1:8000";
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
 const MAX_EDITOR_DIMENSION = 1600;
 const BACKGROUND_REFERENCE_OPACITY = 0.5;
@@ -293,7 +291,7 @@ function App() {
       const formData = new FormData();
       formData.append("file", image.file);
       formData.append("mask", maskBlob, "selectie.png");
-      const response = await fetch(`${API_URL}/api/apply-mask`, {
+      const response = await fetch("/api/apply-mask", {
         method: "POST",
         body: formData,
       });
@@ -330,7 +328,7 @@ function App() {
   async function createPreview(file: File): Promise<string> {
     const formData = new FormData();
     formData.append("file", file);
-    const response = await fetch(`${API_URL}/api/preview`, { method: "POST", body: formData });
+    const response = await fetch("/api/preview", { method: "POST", body: formData });
     if (!response.ok) {
       const body = (await response.json()) as { detail?: string };
       throw new Error(body.detail ?? "De afbeeldingspreview kon niet worden gemaakt.");
@@ -376,7 +374,7 @@ function App() {
       }
       const formData = new FormData();
       formData.append("file", image.file);
-      const response = await fetch(`${API_URL}/api/remove-background`, {
+      const response = await fetch("/api/remove-background", {
         method: "POST",
         body: formData,
       });
@@ -458,7 +456,7 @@ function App() {
             <ShieldCheck size={19} />
             <div><strong>Jouw foto's blijven privé</strong><span>Alles wordt lokaal verwerkt.</span></div>
           </div>
-          <div className="version">PBG Studio <span>v0.1</span></div>
+          <div className="version">PBG Studio <span>v0.4a</span></div>
         </div>
       </aside>
 
@@ -635,7 +633,6 @@ function App() {
                   <Eraser size={16} /> Verwijderen
                 </button>
               </div>
-              <div className="editor-hint"><Eye size={15} /> Achtergrond zichtbaar op 50% dekking</div>
               <label className="brush-control">
                 <span>Penseel <strong>{brushSize}px</strong></span>
                 <input type="range" min="4" max="120" value={brushSize} onChange={(event) => setBrushSize(Number(event.target.value))} />

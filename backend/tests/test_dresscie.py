@@ -7,6 +7,7 @@ from PIL import Image, ImageDraw
 from starlette.datastructures import UploadFile
 
 from app.main import preview_endpoint
+from app.removal import _create_session
 from app.upscaling import upscale_image
 from app.vectorization import vectorize_image
 
@@ -18,6 +19,18 @@ def image_bytes(image: Image.Image) -> bytes:
 
 
 class DressCieToolTests(unittest.TestCase):
+    def test_background_model_uses_half_of_up_to_six_logical_cpus(self) -> None:
+        with (
+            patch("app.removal.os.cpu_count", return_value=20),
+            patch("app.removal.ort.SessionOptions") as session_options,
+            patch("app.removal.new_session") as new_session,
+        ):
+            _create_session()
+
+        self.assertEqual(session_options.return_value.intra_op_num_threads, 6)
+        self.assertEqual(session_options.return_value.inter_op_num_threads, 1)
+        new_session.assert_called_once_with("u2net", sess_opts=session_options.return_value)
+
     def test_preview_includes_oriented_source_dimensions(self) -> None:
         image = Image.new("RGB", (37, 19), "white")
         upload = UploadFile(filename="logo.png", file=io.BytesIO(image_bytes(image)))
@@ -55,6 +68,12 @@ class DressCieToolTests(unittest.TestCase):
             self.assertEqual(result.format, "JPEG")
             self.assertEqual(result.size, (300, 150))
             self.assertAlmostEqual(result.info["dpi"][0], 300, delta=1)
+
+    def test_upscale_rejects_output_over_low_memory_pixel_limit(self) -> None:
+        image = Image.new("RGB", (100, 100), "red")
+
+        with self.assertRaisesRegex(ValueError, "afdrukmaat is te groot"):
+            upscale_image(image_bytes(image), 80, "tiff", "lanczos")
 
     def test_vector_outputs_are_path_based_svg_pdf_and_eps(self) -> None:
         image = Image.new("RGBA", (64, 64), (0, 0, 0, 0))

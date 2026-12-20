@@ -9,7 +9,6 @@ import {
   Upload,
 } from "lucide-react";
 
-const API_URL = "http://127.0.0.1:8000";
 const IMAGE_EXTENSION = /\.(jpe?g|png|webp|heic|heif)$/i;
 
 function LogoUpscaleWorkspace() {
@@ -55,7 +54,7 @@ function LogoUpscaleWorkspace() {
     try {
       const formData = new FormData();
       formData.append("file", nextFile);
-      const response = await fetch(`${API_URL}/api/preview`, { method: "POST", body: formData });
+      const response = await fetch("/api/preview", { method: "POST", body: formData });
       if (!response.ok) {
         const body = (await response.json()) as { detail?: string };
         throw new Error(body.detail ?? "De afbeelding kon niet worden geopend.");
@@ -109,7 +108,7 @@ function LogoUpscaleWorkspace() {
       formData.append("print_width_cm", printWidth);
       formData.append("output_format", outputFormat);
       formData.append("method", method);
-      const response = await fetch(`${API_URL}/api/upscale`, { method: "POST", body: formData });
+      const response = await fetch("/api/upscale", { method: "POST", body: formData });
       if (!response.ok) {
         const body = (await response.json()) as { detail?: string };
         throw new Error(body.detail ?? "Upscalen is mislukt.");

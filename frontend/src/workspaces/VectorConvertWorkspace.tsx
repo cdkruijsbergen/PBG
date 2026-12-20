@@ -9,7 +9,6 @@ import {
   Upload,
 } from "lucide-react";
 
-const API_URL = "http://127.0.0.1:8000";
 const IMAGE_EXTENSION = /\.(jpe?g|png|webp|heic|heif)$/i;
 type VectorFormat = "svg" | "pdf" | "eps";
 
@@ -52,7 +51,7 @@ function VectorConvertWorkspace() {
     try {
       const formData = new FormData();
       formData.append("file", nextFile);
-      const response = await fetch(`${API_URL}/api/preview`, { method: "POST", body: formData });
+      const response = await fetch("/api/preview", { method: "POST", body: formData });
       if (!response.ok) {
         const body = (await response.json()) as { detail?: string };
         throw new Error(body.detail ?? "De afbeelding kon niet worden geopend.");
@@ -95,7 +94,7 @@ function VectorConvertWorkspace() {
       const formData = new FormData();
       formData.append("file", file);
       formData.append("output_format", resultFormat);
-      const response = await fetch(`${API_URL}/api/vectorize`, { method: "POST", body: formData });
+      const response = await fetch("/api/vectorize", { method: "POST", body: formData });
       if (!response.ok) {
         const body = (await response.json()) as { detail?: string };
         throw new Error(body.detail ?? "Vectoriseren is mislukt.");

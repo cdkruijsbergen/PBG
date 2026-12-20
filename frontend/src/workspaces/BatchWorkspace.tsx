@@ -12,7 +12,6 @@ import {
 type BatchMode = "grayscale" | "convert";
 type OutputFormat = "png" | "jpg" | "pdf";
 
-const API_URL = "http://127.0.0.1:8000";
 const FILE_LIMIT = 20;
 const IMAGE_EXTENSION = /\.(jpe?g|png|webp|heic|heif)$/i;
 
@@ -73,7 +72,7 @@ function BatchWorkspace({ mode }: Props) {
       formData.append("output_format", outputFormat);
       formData.append("pdf_mode", pdfMode);
       formData.append("grayscale", String(isGrayscale));
-      const response = await fetch(`${API_URL}/api/convert`, { method: "POST", body: formData });
+      const response = await fetch("/api/convert", { method: "POST", body: formData });
       if (!response.ok) {
         const body = (await response.json()) as { detail?: string };
         throw new Error(body.detail ?? "Converteren is mislukt.");

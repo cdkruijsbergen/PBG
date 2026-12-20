@@ -52,7 +52,7 @@ class ImageOrientationTests(unittest.TestCase):
             return content
 
         upload = UploadFile(filename="oriented.jpg", file=io.BytesIO(image_bytes))
-        with patch("app.main.remove_background", side_effect=fake_remove_background):
+        with patch("app.removal.remove_background", side_effect=fake_remove_background):
             response = asyncio.run(remove_background_endpoint(upload))
 
         self.assertEqual(response.status_code, 200)
@@ -68,7 +68,7 @@ class ImageOrientationTests(unittest.TestCase):
             rotated.save(rotated_bytes, format="PNG")
 
         upload = UploadFile(filename="oriented.jpg", file=io.BytesIO(image_bytes))
-        with patch("app.main.remove_background", return_value=rotated_bytes.getvalue()):
+        with patch("app.removal.remove_background", return_value=rotated_bytes.getvalue()):
             response = asyncio.run(remove_background_endpoint(upload))
 
         self.assertEqual(response.status_code, 200)

@@ -1,31 +1,38 @@
 import io
 import logging
 import re
+import sys
+import threading
 from pathlib import Path
 from urllib.parse import quote
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pillow_heif import register_heif_opener
+from starlette.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
-
-from app.conversion import convert_batch
-from app.removal import remove_background
-from app.selection import select_foreground
-from app.upscaling import upscale_image
-from app.vectorization import vectorize_image
 
 logger = logging.getLogger(__name__)
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
-MAX_IMAGE_PIXELS = 40_000_000
+MAX_IMAGE_PIXELS = 32_000_000
 MAX_BATCH_FILES = 20
-MAX_BATCH_BYTES = 100 * 1024 * 1024
-MAX_BATCH_PIXELS = 100_000_000
+MAX_BATCH_BYTES = 80 * 1024 * 1024
+MAX_BATCH_PIXELS = 80_000_000
 MAX_PREVIEW_DIMENSION = 1600
 SUPPORTED_FORMATS = {"JPEG", "PNG", "WEBP", "HEIF", "HEIC"}
+HEAVY_ENDPOINTS = {
+    "/api/apply-mask",
+    "/api/convert",
+    "/api/preview",
+    "/api/remove-background",
+    "/api/smart-select",
+    "/api/upscale",
+    "/api/vectorize",
+}
+_processing_slot = threading.BoundedSemaphore(1)
 
 register_heif_opener()
 
@@ -37,6 +44,22 @@ app.add_middleware(
     allow_headers=["*"],
     expose_headers=["Content-Disposition", "X-Image-Width", "X-Image-Height"],
 )
+
+
+@app.middleware("http")
+async def limit_processing_concurrency(request: Request, call_next):
+    if request.method != "POST" or request.url.path not in HEAVY_ENDPOINTS:
+        return await call_next(request)
+    if not _processing_slot.acquire(blocking=False):
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "PBG verwerkt al een taak. Wacht even en probeer het opnieuw."},
+            headers={"Retry-After": "2"},
+        )
+    try:
+        return await call_next(request)
+    finally:
+        _processing_slot.release()
 
 
 @app.get("/api/health")
@@ -60,7 +83,11 @@ def validate_image(content: bytes, supported_formats: set[str]) -> tuple[str, in
             detail = "Gebruik een JPEG-, PNG- of WebP-afbeelding."
         raise HTTPException(status_code=415, detail=detail)
     if width * height > MAX_IMAGE_PIXELS:
-        raise HTTPException(status_code=413, detail="Afbeeldingen mogen maximaal 40 megapixels zijn.")
+        max_megapixels = MAX_IMAGE_PIXELS // 1_000_000
+        raise HTTPException(
+            status_code=413,
+            detail=f"Afbeeldingen mogen maximaal {max_megapixels} megapixels zijn.",
+        )
     return image_format, width, height
 
 
@@ -122,6 +149,8 @@ async def remove_background_endpoint(file: UploadFile = File(...)) -> Response:
     normalized_content, expected_size = normalize_image_orientation(content)
 
     try:
+        from app.removal import remove_background
+
         result = await run_in_threadpool(remove_background, normalized_content)
     except Exception as error:
         logger.exception("Achtergrond verwijderen is mislukt")
@@ -225,6 +254,8 @@ async def smart_select_endpoint(
 
     normalized_content, _ = normalize_image_orientation(content)
     try:
+        from app.selection import select_foreground
+
         result = await run_in_threadpool(
             select_foreground,
             normalized_content,
@@ -256,6 +287,8 @@ async def upscale_endpoint(
         raise HTTPException(status_code=422, detail="Kies Lanczos of AI-upscaling.")
 
     try:
+        from app.upscaling import upscale_image
+
         result, media_type = await run_in_threadpool(
             upscale_image,
             content,
@@ -289,6 +322,8 @@ async def vectorize_endpoint(
         raise HTTPException(status_code=422, detail="Kies SVG, PDF of EPS als vectoruitvoer.")
 
     try:
+        from app.vectorization import vectorize_image
+
         result, media_type = await run_in_threadpool(vectorize_image, content, output_format)
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
@@ -325,14 +360,24 @@ async def convert_endpoint(
             raise HTTPException(status_code=413, detail=f"{upload.filename or 'Afbeelding'} is groter dan 20 MB.")
         total_bytes += len(content)
         if total_bytes > MAX_BATCH_BYTES:
-            raise HTTPException(status_code=413, detail="Een batch mag maximaal 100 MB aan foto's bevatten.")
+            max_batch_mb = MAX_BATCH_BYTES // (1024 * 1024)
+            raise HTTPException(
+                status_code=413,
+                detail=f"Een batch mag maximaal {max_batch_mb} MB aan foto's bevatten.",
+            )
         _, width, height = validate_image(content, SUPPORTED_FORMATS)
         total_pixels += width * height
         if total_pixels > MAX_BATCH_PIXELS:
-            raise HTTPException(status_code=413, detail="Een batch mag maximaal 100 megapixels bevatten.")
+            max_batch_megapixels = MAX_BATCH_PIXELS // 1_000_000
+            raise HTTPException(
+                status_code=413,
+                detail=f"Een batch mag maximaal {max_batch_megapixels} megapixels bevatten.",
+            )
         uploads.append((upload.filename or "afbeelding", content))
 
     try:
+        from app.conversion import convert_batch
+
         content, media_type, filename = await run_in_threadpool(
             convert_batch,
             uploads,
@@ -344,3 +389,12 @@ async def convert_endpoint(
         logger.exception("Afbeeldingen converteren is mislukt")
         raise HTTPException(status_code=500, detail="Afbeeldingen converteren is mislukt.") from error
     return download_response(content, media_type, filename)
+
+
+if getattr(sys, "frozen", False):
+    frontend_dist = Path(sys._MEIPASS) / "frontend" / "dist"
+else:
+    frontend_dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+
+if frontend_dist.is_dir():
+    app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="frontend")

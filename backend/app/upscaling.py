@@ -13,7 +13,7 @@ from pathlib import Path, PurePosixPath
 from PIL import Image, ImageOps
 
 DPI = 300
-MAX_OUTPUT_PIXELS = 100_000_000
+MAX_OUTPUT_PIXELS = 60_000_000
 MAX_OUTPUT_DIMENSION = 30_000
 MAX_AI_INPUT_PIXELS = 8_000_000
 AI_SCALE = 4
